@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>eMaktab BSB Analizator</title>
+<meta name="description" content="O‘qituvchilar uchun BSB (bob yuzasidan summativ baholash) natijalarini tahlil qiluvchi ilova. eMaktab/Kundalik PDF, XLS yoki qo‘lda kiritilgan ballardan baholar taqsimoti, sifat va o‘zlashtirish foizi, xulosa matni, Word va Excel hisobot tayyorlaydi.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1e2235;--mu:#6b7189;--ac:#4f46e5;--bd:#e2e6f0;--g:#16a34a;--y:#d97706;--r:#dc2626;--gb:#dcfce7;--yb:#fef3c7;--rb:#fee2e2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141f;--card:#1c1f2e;--tx:#e8eaf5;--mu:#9aa0ba;--ac:#818cf8;--bd:#2d3248;--gb:#14391f;--yb:#3d2e0a;--rb:#451a1a;--g:#4ade80;--y:#fbbf24;--r:#f87171}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.logo{font-weight:700;font-size:18px;color:var(--ac)}main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 12px;font-size:17px}.grid{display:grid;gap:12px}.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:3px}
+input,textarea{width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:9px;font:inherit}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button:hover{opacity:.88}
+.drop{border:2px dashed var(--ac);border-radius:14px;padding:30px;text-align:center;background:var(--bg)}.drop.on{background:var(--gb)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.kpi{text-align:center}.kpi b{display:block;font-size:28px;color:var(--ac)}.kpi span{font-size:13px;color:var(--mu)}
+.sc{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+td input{padding:4px 6px;min-width:60px}.b{padding:2px 9px;border-radius:99px;font-weight:600;font-size:13px}
+.bg{background:var(--gb);color:var(--g)}.by{background:var(--yb);color:var(--y)}.br{background:var(--rb);color:var(--r)}.bn{background:var(--bd);color:var(--mu)}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px}@media(max-width:700px){.charts{grid-template-columns:1fr}}
+canvas{max-height:260px}#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ac);color:#fff;padding:10px 18px;border-radius:99px;display:none;z-index:9}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);max-width:520px}.concl{white-space:pre-wrap;background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--bd)}
+.hint{color:var(--mu);font-size:13px}
+</style>
+</head>
+<body>
+<header><span class="logo">📊 eMaktab BSB Analizator</span><button id="help">Qanday ishlaydi?</button></header>
+<main>
+<section class="card">
+<div class="drop" id="drop"><h2>Hisobotni shu yerga tashlang</h2>
+<p class="hint">Ikkita faylni birga tashlang: 1) BSB topshiriqlari PDF (baholash mezonlari) va 2) eMaktab baholar fayli (XLS/PDF). Jami ballar mezonlar bo‘yicha avtomatik taqsimlanadi. Ma’lumotlar brauzeringizdan chiqmaydi.</p>
+<div class="row"><button class="p" id="pick">Fayl tanlash</button><button id="demo">Namuna ma’lumot bilan sinash</button><button id="manual">Qo‘lda kiritish</button></div>
+<input type="file" id="file" accept=".pdf,.xls,.xlsx,.csv" multiple hidden></div>
+<p class="hint" id="msg"></p>
+</section>
+
+<div id="app" hidden>
+<section class="card"><h2>Sozlamalar</h2>
+<div class="grid g4">
+<div><label>Fan nomi</label><input id="fan"></div><div><label>Sinf</label><input id="sinf"></div>
+<div><label>O‘qituvchi F.I.Sh.</label><input id="oq"></div><div><label>Sana</label><input id="sana"></div>
+<div><label>BSB raqami</label><input id="bsb" placeholder="1"></div><div><label>Maksimal ball</label><input id="max" type="number" min="1"></div>
+<div><label>“5” uchun min %</label><input id="t5" type="number" value="86"></div><div><label>“4” uchun min %</label><input id="t4" type="number" value="66"></div>
+<div><label>“3” uchun min %</label><input id="t3" type="number" value="30"></div>
+</div></section>
+
+<section class="card"><h2>Ma’lumotlarni tekshirish va tahrirlash</h2>
+<p class="hint">Katakchalarni o‘zgartiring. Qatnashmagan o‘quvchining balli bo‘sh qoldiriladi.</p>
+<div class="sc"><table id="edit"></table></div>
+<div class="row" style="justify-content:flex-start"><button id="addS">+ O‘quvchi</button><button id="addT">+ Topshiriq / mezon</button><button id="preset">CHSB-1 mezonlari (Musiqa, 7-sinf, 40 ball)</button><button id="presetD">…namuna ballar bilan</button></div></section>
+
+<section class="card" id="rhead"><h2 id="rt"></h2><p class="hint" id="rm"></p></section>
+<section class="card" id="kcard"><h2>Natijalar</h2><div class="grid g4" id="kpi"></div></section>
+<section class="card" id="chcard"><div class="charts"><div><canvas id="c1"></canvas></div><div><canvas id="c2"></canvas></div></div></section>
+<section class="card" id="rcard"><h2>O‘quvchilar reytingi</h2><div class="sc"><table id="rank"></table></div></section>
+<section class="card" id="mcard" hidden><h2>Mezonlar bo‘yicha ballar</h2><div class="sc"><table id="mat"></table></div></section><section class="card" id="tcard" hidden><h2>Topshiriqlar kesimida</h2><div class="sc"><table id="tasks"></table></div></section>
+<section class="card" id="ccard"><h2>BSB tahlili va xulosa</h2><div class="concl" id="concl"></div>
+<div class="row" style="justify-content:flex-start"><button id="copy">Matnni nusxalash</button></div></section>
+<section class="card"><h2>Eksport</h2><div class="row" style="justify-content:flex-start"><button class="p" id="dx">Word (.docx) yuklab olish</button><button class="p" id="xx">Excel (.xlsx) yuklab olish</button><button class="p" id="px">PDF (.pdf) yuklab olish</button></div></section>
+</div>
+</main>
+<dialog id="dlg"><h2>Qanday ishlaydi?</h2><ol><li>eMaktabdan baholar hisobotini yuklab oling (PDF yoki Excel).</li><li>Faylni shu yerga tashlang yoki namuna bilan sinab ko‘ring.</li><li>Aniqlangan ballarni jadvalda tekshiring, kerak bo‘lsa tuzating.</li><li>Natija, grafik va xulosa avtomatik hisoblanadi.</li><li>Word yoki Excel hisobotni yuklab oling.</li></ol><button class="p" onclick="dlg.close()">Yopish</button></dialog>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let S={students:[],tasks:[]};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=t=>{const e=$("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",3500)};
+const num=v=>{if(v===""||v==null)return null;const n=Number(String(v).replace(",","."));return isNaN(n)?null:n};
+const cfg=()=>({max:num($("max").value)||0,t5:num($("t5").value)??86,t4:num($("t4").value)??66,t3:num($("t3").value)??30});
+const total=s=>S.tasks.length?(s.t.some(x=>x!=null)?s.t.reduce((a,b)=>a+(b||0),0):null):s.score;
+const grade=(p,c)=>p>=c.t5?5:p>=c.t4?4:p>=c.t3?3:2;
+const cls=g=>g>=5?"bg":g==4?"bg":g==3?"by":"br";
+
+function calc(){
+ const c=cfg(),M=c.max||1;
+ const rows=S.students.map(s=>{const sc=total(s);const p=sc==null?null:sc/M*100;return{name:s.name,sc,p,g:p==null?null:grade(p,c)}});
+ const att=rows.filter(r=>r.sc!=null),n=att.length,cnt={5:0,4:0,3:0,2:0};att.forEach(r=>cnt[r.g]++);
+ const sum=att.reduce((a,r)=>a+r.sc,0);
+ const ts=S.tasks.map((t,i)=>{const v=S.students.map(s=>s.t[i]).filter(x=>x!=null);const avg=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;return{name:t.name,max:t.max,g:t.g,avg,pct:t.max?avg/t.max*100:0}});
+ return{c,rows,att,n,cnt,all:rows.length,abs:rows.length-n,avg:n?sum/n:0,hi:n?Math.max(...att.map(r=>r.sc)):0,lo:n?Math.min(...att.map(r=>r.sc)):0,
+  oz:n?(cnt[5]+cnt[4]+cnt[3])/n*100:0,sf:n?(cnt[5]+cnt[4])/n*100:0,ts};
+}
+const f1=x=>(Math.round(x*10)/10).toString().replace(".",",");
+function conclusion(R){
+ const m=readMeta(),w=R.rows.filter(r=>r.g===2).map(r=>r.name),b=R.rows.filter(r=>r.g===3&&r.p<R.c.t3+10).map(r=>r.name),top=R.rows.filter(r=>r.g===5).map(r=>r.name),ab=R.rows.filter(r=>r.sc==null).map(r=>r.name);
+ let t=`${m.sinf} sinf o‘quvchilarining “${m.fan}” fanidan ${m.bsb||"BSB"} natijalari tahlili${m.sana?" ("+m.sana+")":""}.\n\nSinfda jami ${R.all} nafar o‘quvchi bor, BSBda ${R.n} nafari qatnashdi${R.abs?`, ${R.abs} nafari qatnashmadi`:""}. Maksimal ball ${R.c.max}, sinfning o‘rtacha balli ${f1(R.avg)} (${f1(R.avg/(R.c.max||1)*100)}%), eng yuqori ball ${R.hi}, eng past ball ${R.lo}.\n\nBaholar: “5” – ${R.cnt[5]} nafar, “4” – ${R.cnt[4]} nafar, “3” – ${R.cnt[3]} nafar, “2” – ${R.cnt[2]} nafar. O‘zlashtirish ko‘rsatkichi ${f1(R.oz)}%, sifat ko‘rsatkichi ${f1(R.sf)}%.\n`;
+ if(R.ts.length){const s=[...R.ts].sort((a,b)=>a.pct-b.pct);t+=`\nEng past o‘zlashtirilgan topshiriq: “${s[0].name}” (${f1(s[0].pct)}%). Eng yaxshi bajarilgani: “${s.at(-1).name}” (${f1(s.at(-1).pct)}%).\n`}
+ t+="\nKeyingi darslar uchun chora-tadbirlar:\n";let i=1;
+ if(w.length)t+=`${i++}. “2” baho olgan o‘quvchilar (${w.join(", ")}) bilan qo‘shimcha dars va individual topshiriqlar asosida ishlash, ota-onalarini xabardor qilish.\n`;
+ if(b.length)t+=`${i++}. Qoniqarli darajaning quyi chegarasida turgan o‘quvchilar (${b.join(", ")}) bilan o‘zlashtirishni mustahkamlash mashqlarini o‘tkazish.\n`;
+ if(ab.length)t+=`${i++}. BSBda qatnashmagan o‘quvchilar (${ab.join(", ")}) uchun qayta baholash imkoniyatini tashkil etish.\n`;
+ if(R.ts.length){const s=[...R.ts].sort((a,b)=>a.pct-b.pct).filter(x=>x.pct<R.c.t4).slice(0,2);if(s.length)t+=`${i++}. Past o‘zlashtirilgan mavzularni (${s.map(x=>"“"+x.name+"”").join(", ")}) takrorlash va xatolar ustida ishlash.\n`}
+ if(top.length)t+=`${i++}. “5” baho olgan o‘quvchilarni (${top.join(", ")}) rag‘batlantirish, murakkabroq topshiriqlar berish va “ustoz–shogird” usulida jalb qilish.\n`;
+ t+=`${i++}. Dars jarayonida formativ baholashni kuchaytirish va sifat ko‘rsatkichini oshirishga qaratilgan rejani amalga oshirish.`;
+ return t;
+}
+function readMeta(){return{fan:$("fan").value,sinf:$("sinf").value,oq:$("oq").value,sana:$("sana").value,bsb:$("bsb").value}}
+let ch1,ch2;
+function render(){
+ const R=calc();window.R=R;
+ const k=[[f1(R.avg),`O‘rtacha ball (${R.c.max} dan)`],[f1(R.sf)+"%","Sifat ko‘rsatkichi"],[f1(R.oz)+"%","O‘zlashtirish"],[`${R.n}/${R.all}`,"Qatnashish"]];
+ $("kpi").innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${x[1]}</span></div>`).join("");
+ const col=getComputedStyle(document.body).color;Chart.defaults.color=col;Chart.defaults.animation=false;
+ const d=[R.cnt[5],R.cnt[4],R.cnt[3],R.cnt[2]],cl=["#16a34a","#4f46e5","#d97706","#dc2626"];
+ ch1&&ch1.destroy();ch2&&ch2.destroy();
+ ch1=new Chart($("c1"),{type:"bar",data:{labels:["5 (A’lo)","4 (Yaxshi)","3 (Qoniqarli)","2 (Qoniqarsiz)"],datasets:[{data:d,backgroundColor:cl}]},options:{plugins:{legend:{display:false},title:{display:true,text:"Baholar taqsimoti"}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+ ch2=new Chart($("c2"),{type:"doughnut",data:{labels:["5","4","3","2"],datasets:[{data:d,backgroundColor:cl,borderWidth:0}]},options:{plugins:{title:{display:true,text:"Nisbat"}}}});
+ const sorted=[...R.rows].sort((a,b)=>(b.p??-1)-(a.p??-1));
+ $("rank").innerHTML="<tr><th>№</th><th>O‘quvchi</th><th>Ball</th><th>Foiz</th><th>Baho</th></tr>"+sorted.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.sc??"–"}</td><td>${r.p==null?"–":f1(r.p)+"%"}</td><td><span class="b ${r.g?cls(r.g):"bn"}">${r.g??"q/m"}</span></td></tr>`).join("");
+ $("tcard").hidden=!R.ts.length;
+ $("tasks").innerHTML="<tr><th>Topshiriq / mezon</th><th>Maks.</th><th>O‘zlashtirish</th></tr>"+groupRows(R).concat(R.ts).map(t=>`<tr><td>${t.grp?"<b>"+esc(t.name)+"</b>":esc(t.name)}</td><td>${t.max}</td><td><span class="b ${t.pct>=R.c.t4?"bg":t.pct>=R.c.t3?"by":"br"}">${f1(t.pct)}%</span></td></tr>`).join("");
+ $("concl").textContent=conclusion(R);
+ const mm=readMeta();$("rt").textContent=`${mm.bsb||"BSB"} natijalari tahlili — ${mm.fan}`;$("rm").textContent=`Sinf: ${mm.sinf} · O‘qituvchi: ${mm.oq} · Sana: ${mm.sana} · Maksimal ball: ${R.c.max}`;
+ $("mcard").hidden=!S.tasks.length;
+ if(S.tasks.length)$("mat").innerHTML="<tr><th>O‘quvchi</th>"+S.tasks.map(t=>`<th>${esc(t.name.split(" ")[0])}<br><small>/${t.max}</small></th>`).join("")+"<th>Jami</th></tr>"+S.students.map(s=>`<tr><td>${esc(s.name)}</td>`+S.tasks.map((t,j)=>`<td>${s.t[j]??"–"}</td>`).join("")+`<td><b>${total(s)??"–"}</b></td></tr>`).join("");
+}
+function buildEdit(){
+ let h="<tr><th>№</th><th>O‘quvchi</th>"+(S.tasks.length?"":"<th>Ball</th>");
+ S.tasks.forEach((t,i)=>h+=`<th><input data-tn="${i}" value="${esc(t.name)}"><input data-tm="${i}" type="number" value="${t.max}" title="Maks. ball"></th>`);
+ h+="<th></th></tr>";
+ S.students.forEach((s,i)=>{h+=`<tr><td>${i+1}</td><td><input data-n="${i}" value="${esc(s.name)}" style="min-width:200px"></td>`;
+  if(!S.tasks.length)h+=`<td><input data-s="${i}" value="${s.score??""}"></td>`;
+  S.tasks.forEach((t,j)=>h+=`<td><input data-t="${i},${j}" value="${s.t[j]??""}"></td>`);
+  h+=`<td><button data-d="${i}">✕</button></td></tr>`});
+ $("edit").innerHTML=h;
+}
+$("edit").addEventListener("input",e=>{const d=e.target.dataset;
+ if(d.n!=null)S.students[d.n].name=e.target.value;
+ else if(d.s!=null)S.students[d.s].score=num(e.target.value);
+ else if(d.t){const[i,j]=d.t.split(","),v=num(e.target.value),mx=S.tasks[j].max;S.students[i].t[j]=v;const bad=v!=null&&(v>mx||v<0);e.target.style.outline=bad?"2px solid var(--r)":"";if(bad)toast(`Ball 0 dan ${mx} gacha bo‘lishi kerak`)}
+ else if(d.tn!=null)S.tasks[d.tn].name=e.target.value;
+ else if(d.tm!=null)S.tasks[d.tm].max=num(e.target.value)||0;
+ render()});
+$("edit").addEventListener("click",e=>{const i=e.target.dataset.d;if(i!=null){S.students.splice(i,1);buildEdit();render()}});
+const GN=["Qo‘shiq kuylash","Ritmni takrorlash","Musiqa tinglash","Mahalliy uslublar","Shashmaqom va Xorazm maqomlari"];
+const PR=[["1.1 Qo‘shiqni yoddan bilish",3,1],["1.2 Ohang va intonatsiya",5,1],["1.3 Ifodalilik va ravonlik",4,1],["2.1 Ritmni takrorlash",3,2],["2.2 Ritmni davom ettirish",3,2],["3.1 Namuna 1 (uslub 2 + tarkib 2)",4,3],["3.2 Namuna 2 (uslub 2 + tarkib 2)",4,3],["4.1 Dostonchilik usullari",4,4],["4.2 Sozanda uslubi va cholg‘u",4,4],["5.1 Shashmaqom",3,5],["5.2 Xorazm maqomlari",3,5]];
+function groupRows(R){return[...new Set(R.ts.map(t=>t.g).filter(Boolean))].map(g=>{const a=R.ts.filter(t=>t.g==g),mx=a.reduce((s,t)=>s+t.max,0);return{grp:1,name:`${g}-topshiriq: ${(S.gn||GN)[g-1]||""}`,max:mx,pct:mx?a.reduce((s,t)=>s+t.avg,0)/mx*100:0}})}
+function preset(fill){
+ if(!S.students.length)demo();
+ S.gn=null;S.tasks=PR.map(p=>({name:p[0],max:p[1],g:p[2]}));
+ S.students.forEach(s=>s.t=S.tasks.map(t=>fill?Math.max(0,Math.min(t.max,Math.round(t.max*(.4+Math.random()*.6)))):null));
+ $("max").value=40;if(!$("fan").value||$("fan").value==="Matematika")$("fan").value="Musiqa madaniyati";if(!$("sinf").value||/“A”/.test($("sinf").value))$("sinf").value="7";
+ buildEdit();render();toast("CHSB-1 mezonlari yuklandi (jami 40 ball)");
+}
+$("preset").onclick=()=>preset(false);$("presetD").onclick=()=>preset(true);
+$("addS").onclick=()=>{S.students.push({name:"Yangi o‘quvchi",score:null,t:S.tasks.map(()=>null)});buildEdit();render()};
+$("addT").onclick=()=>{S.tasks.push({name:"Topshiriq "+(S.tasks.length+1),max:10});S.students.forEach(s=>s.t.push(null));buildEdit();render()};
+document.querySelectorAll("#app input[id]").forEach(i=>i.addEventListener("input",render));
+
+function load(o){
+ S.students=o.students.map(s=>({name:s.name,score:s.score,t:[]}));S.tasks=[];S.srcMax=o.max;
+ $("fan").value=o.fan||"";$("sinf").value=o.sinf||"";$("oq").value=o.oq||"";$("sana").value=o.sana||"";$("bsb").value=(o.bsb&&o.bsb!=="1")?o.bsb:(S.rubName||"BSB");$("max").value=o.max||"";
+ $("app").hidden=false;buildEdit();render();applyRub();$("app").scrollIntoView({behavior:"smooth"});
+}
+function demo(){
+ const names="Abdullayev Jasur,Alimova Madina,Axmedov Sardor,Bekmurodova Nilufar,Davronov Aziz,Ergashev Bobur,Fayzullayeva Dilnoza,G‘ulomov Otabek,Hamidova Zarina,Ismoilov Shoxrux,Jo‘rayeva Malika,Karimov Doston,Latipova Sevara,Mamatqulov Jahongir,Nazarova Gulnora,Olimov Behzod,Po‘latova Kamola,Qodirov Sanjar,Rahimova Sabina,Saidov Umid,Tojiboyev Akmal,Umarova Shahnoza,Valiyev Islom,Xolmatova Dildora,Yusupov Temur,Zokirova Laylo,Normatov Eldor,Rustamova Aziza".split(",");
+ const sc=[46,41,38,50,22,35,44,30,27,48,33,12,40,18,45,36,29,43,49,25,9,39,31,null,42,34,null,47];
+ load({students:names.map((n,i)=>({name:n,score:sc[i]})),fan:"Matematika",sinf:"7-“A”",oq:"O‘qituvchi F.I.Sh.",sana:new Date().toLocaleDateString("uz"),bsb:"1",max:50});
+}
+async function parseSheet(buf){
+ const wb=XLSX.read(buf,{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]],a=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+ const o={students:[],fan:"",sinf:"",oq:"",sana:"",bsb:"1",max:0};let hr=-1,bc=-1;
+ a.forEach((r,i)=>r.forEach((c,j)=>{const s=String(c);
+  if(/^Sinf:/i.test(s))o.sinf=s.replace(/^Sinf:\s*/i,"").replace(/\s*\d{4}\/\d{4}.*$/,"");
+  if(/^Fan:/i.test(s))o.fan=s.replace(/^Fan:\s*/i,"");
+  if(/FIO\s*:/i.test(s))o.oq=s.replace(/^.*FIO\s*:\s*/i,"");
+  if(hr<0&&/BSB/i.test(s)&&j>2){hr=i;bc=j;const m=s.match(/\d{1,2}[.\/]\d{1,2}/);if(m)o.sana=m[0]}}));
+ if(bc<0)throw new Error("BSB ustuni topilmadi");
+ for(let i=hr;i<=hr+3&&!o.max;i++){const v=num(a[i]?.[bc]);if(v>0)o.max=v}
+ a.forEach((r,i)=>{if(i>hr&&/^\d+$/.test(String(r[0]))&&typeof r[1]==="string"&&r[1].trim())o.students.push({name:r[1].trim(),score:num(r[bc])})});
+ o.max=o.max||Math.max(...o.students.map(s=>s.score||0));return o;
+}
+async function parsePdf(buf){
+ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ const pdf=await pdfjsLib.getDocument({data:buf}).promise,lines=[];
+ for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent(),m={};
+  tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3);(m[y]=m[y]||[]).push([it.transform[4],it.str.trim()])});
+  Object.keys(m).sort((x,y)=>y-x).forEach(y=>lines.push(m[y].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(" ")))}
+ const o={students:[],fan:"",sinf:"",oq:"",sana:"",bsb:"1",max:0};
+ lines.forEach(l=>{let m;
+  if(m=l.match(/Sinf:?\s*(\S+)/i))o.sinf=o.sinf||m[1];if(m=l.match(/Fan:?\s*(.+)/i))o.fan=o.fan||m[1];
+  if(m=l.match(/FIO:?\s*(.+)/i))o.oq=o.oq||m[1];if(m=l.match(/(?:maks\w*|max\w*)[^\d]{0,15}(\d+)/i))o.max=o.max||+m[1];
+  if(m=l.match(/^(\d{1,3})[.\s]+([A-Za-zO‘G‘ʻ`'’.\- ]{5,}?)(?:\s+\d{9,})?(?:\s+[\d.,/\sdqk]*?)?\s+(\d+(?:[.,]\d+)?)\s*(?:<?\d*)?$/)&&isNaN(m[2].trim()))o.students.push({name:m[2].trim(),score:num(m[3])})});
+ if(!o.students.length)throw new Error("PDF ichidan o‘quvchilar jadvali topilmadi. Qo‘lda kiritish rejimidan foydalaning.");
+ o.max=o.max||Math.max(...o.students.map(s=>s.score||0));return o;
+}
+async function pdfText(buf){
+ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ const pdf=await pdfjsLib.getDocument({data:buf}).promise;let t="";
+ for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent();tc.items.forEach(it=>{t+=it.str+(it.hasEOL?"\n":" ")});t+="\n"}
+ return t;
+}
+function parseRubric(t){
+ const L=t.split("\n").map(x=>x.replace(/\s+/g," ").trim()).filter(x=>x&&!/eMaktab|^\d{9,}$/.test(x));
+ const H=L.join(" "),o={fan:"",sinf:"",bsb:"",max:0,crit:[],gn:[]};let m;
+ if(m=H.match(/^(.+?)\s+FANIDAN/i))o.fan=m[1].charAt(0)+m[1].slice(1).toLowerCase();
+ if(m=H.match(/((?:CH?SB|BSB)\s*-?\s*\d+)\s*\((\d+)\s*ball\)/i)){o.bsb=m[1].replace(/\s/g,"").toUpperCase();o.max=+m[2]}
+ if(m=H.match(/(\d{1,2})\s*-\s*sinf/i))o.sinf=m[1];
+ const i0=L.map(x=>/Baholash mezonlari/i.test(x)).lastIndexOf(true);
+ if(i0<0)throw new Error("Baholash mezonlari bo‘limi topilmadi");
+ const tm={},ji=L.findIndex(x=>/^Jami:?\s*\d+/i.test(x));
+ L.slice(0,ji<0||ji>i0?i0:ji).forEach(l=>{const k=l.match(/^([1-9])\.\s+(\D.*?)\s+(\d{1,2})$/);if(k){tm[k[1]]=+k[3];o.gn[k[1]-1]=k[2].slice(0,48)}});
+ const bl=[];let cur=null;
+ for(const l of L.slice(i0+1)){
+  if(/^Jami:?\s*\d+/i.test(l))break;
+  let k;
+  if(k=l.match(/^(\d)\.(\d)\.?\s*(.*)$/)){cur={n:+k[1],k:+k[2],ls:k[3]?[k[3]]:[]};bl.push(cur);continue}
+  if(/^\d{1,2}\.\s+\D/.test(l)){cur=null;continue}
+  cur&&cur.ls.push(l);
+ }
+ bl.forEach(b=>{
+  let mx=0,s;
+  for(let i=b.ls.length-1;i>=0&&!mx;i--){if(/^\d{1,2}$/.test(b.ls[i]))mx=+b.ls[i];else if(s=b.ls[i].match(/ball\.?\s+(\d{1,2})$/i))mx=+s[1]}
+  const first=(b.ls[0]||"").replace(/^\d\)\s*/,"").replace(/\s*[-–—]?\s*\d+\s*ball.*$/i,"").trim();
+  const each=(b.ls.join(" ").match(/har biri\s*(\d+)\s*ball/i)||[])[1];
+  if(each&&tm[b.n]&&tm[b.n]>+each){const c=Math.round(tm[b.n]/each);for(let i=1;i<=c;i++)o.crit.push({name:`${b.n}.${i} Namuna ${i}`,max:+each,g:b.n});return}
+  const nums=[...b.ls.join(" ").matchAll(/(\d+)\s*ball/gi)].map(x=>+x[1]),nm=first.charAt(0).toUpperCase()+first.slice(1);
+  o.crit.push({name:`${b.n}.${b.k} ${nm.length>32?nm.slice(0,30).trim()+"…":nm}`,max:mx,g:b.n,c:[mx,Math.max(0,...nums),nums.reduce((p,q)=>p+q,0)]});
+ });
+ const byT={};o.crit.forEach(c=>c.c&&(byT[c.g]=byT[c.g]||[]).push(c));
+ for(const n in byT){const a=byT[n],T=tm[n];if(!T)continue;
+  const k=a.length;let best=null;
+  for(let x=0;x<3**k&&!best;x++){let y=x,s=0;const sel=[];for(let i=0;i<k;i++){const v=a[i].c[y%3];y=Math.floor(y/3);sel.push(v);s+=v}if(s===T)best=sel}
+  if(!best){best=a.map(c=>c.c[0]);const r=T-best.slice(0,-1).reduce((p,q)=>p+q,0);if(r>0)best[k-1]=r}
+  a.forEach((c,i)=>{c.max=best[i];delete c.c});
+ }
+ o.crit.forEach(c=>delete c.c);
+ if(!o.crit.length)throw new Error("PDF dan mezonlar ajratib bo‘lmadi. “+ Topshiriq / mezon” tugmasi bilan qo‘lda kiriting.");
+ if(o.crit.some(c=>!c.max))toast("Ba’zi mezonlar balli o‘qilmadi: jadval sarlavhasida to‘ldiring");
+ return o;
+}
+function status(){$("msg").textContent=`Mezonlar: ${S.rub?S.rub.length+" ta":"yuklanmagan"} · O‘quvchilar: ${S.students.length?S.students.length+" nafar":"yuklanmagan"}. Jadvalni tekshiring.`}
+function loadRub(o){
+ S.rub=o.crit;S.gn=o.gn;S.rubName=o.bsb;
+ if(!$("fan").value)$("fan").value=o.fan;if(!$("sinf").value)$("sinf").value=o.sinf;
+ if(["","BSB","1"].includes($("bsb").value))$("bsb").value=o.bsb||"BSB";
+ $("app").hidden=false;
+ const M=o.crit.reduce((a,c)=>a+c.max,0);
+ applyRub();status();
+ if(o.max&&o.max!==M)toast(`Diqqat: mezonlar yig‘indisi ${M}, PDF da ${o.max}. Jadvalni tekshiring`);
+}
+function applyRub(){
+ if(!S.rub)return;
+ const M=S.rub.reduce((a,c)=>a+c.max,0)||1;
+ S.tasks=S.rub.map(c=>({...c}));
+ const om=S.srcMax||M;
+ S.students.forEach(s=>{
+  if(s.score==null){s.t=S.tasks.map(()=>null);return}
+  const T=Math.max(0,Math.min(M,Math.round(s.score/om*M)));
+  const raw=S.tasks.map(t=>t.max*T/M),fl=raw.map(Math.floor);let rem=T-fl.reduce((a,b)=>a+b,0);
+  raw.map((r,i)=>[r-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(rem>0&&fl[i]<S.tasks[i].max){fl[i]++;rem--}});
+  s.t=fl;
+ });
+ $("max").value=M;buildEdit();render();
+ if(S.students.length&&om!==M)toast(`Fayldagi maksimal ${om}, mezonlar jami ${M}: foiz saqlanib qayta hisoblandi`);
+}
+async function pdfExport(){
+ if(!window.html2canvas||!window.jspdf){toast("PDF kutubxonasi yuklanmadi");return}
+ toast("PDF tayyorlanmoqda…");
+ const root=document.documentElement;root.dataset.theme="light";render();$("copy").style.visibility="hidden";
+ try{
+  await new Promise(r=>setTimeout(r,250));
+  const doc=new jspdf.jsPDF("p","mm","a4"),W=190,PH=277;let y=10;
+  const put=(c,h)=>{doc.addImage(c.toDataURL("image/jpeg",.92),"JPEG",10,y,W,h);y+=h+4};
+  for(const id of ["rhead","kcard","chcard","rcard","mcard","tcard","ccard"]){
+   const el=$(id);if(el.hidden)continue;
+   const c=await html2canvas(el,{scale:1.5,backgroundColor:"#ffffff",windowWidth:1200}),ph=c.height*W/c.width;
+   if(ph<=PH-(y-10)){put(c,ph);continue}
+   if(y>10){doc.addPage();y=10}
+   if(ph<=PH){put(c,ph);continue}
+   const sh=Math.floor(PH*c.width/W);
+   for(let o=0;o<c.height;o+=sh){const h=Math.min(sh,c.height-o),t=document.createElement("canvas");t.width=c.width;t.height=h;t.getContext("2d").drawImage(c,0,o,c.width,h,0,0,c.width,h);if(o){doc.addPage();y=10}put(t,h*W/c.width)}
+  }
+  await save(fname("pdf"),doc.output("blob"));
+ }catch(e){toast("PDF yaratishda xatolik")}
+ finally{delete root.dataset.theme;$("copy").style.visibility="";render()}
+}
+function cardC(w,h,t,s){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.strokeStyle="#e5e9f2";x.lineWidth=3;x.beginPath();x.roundRect(2,2,w-4,h-4,28);x.stroke();x.fillStyle="#1b2433";x.font="bold 38px sans-serif";x.textAlign="left";x.fillText(t,54,80);x.fillStyle="#667389";x.font="28px sans-serif";x.fillText(s,54,125);return[c,x]}
+function chDonut(R,tot){
+ const [c,x]=cardC(1116,700,"Baholar taqsimoti","Sinfdagi o‘quvchilarning baholar bo‘yicha ulushi");
+ const col=["#1b9060","#2f6fe4","#e09800","#d64545","#a5aec0"],lab=["“5” baho","“4” baho","“3” baho","“2” baho","Baholanmagan"],v=[R.cnt[5],R.cnt[4],R.cnt[3],R.cnt[2],R.abs];
+ let a=-Math.PI/2;x.lineWidth=66;
+ v.forEach((n,i)=>{if(!n)return;const d=n/tot*2*Math.PI;x.strokeStyle=col[i];x.beginPath();x.arc(288,398,168,a,a+Math.max(.01,d-.03));x.stroke();a+=d});
+ x.fillStyle="#1b2433";x.font="bold 84px sans-serif";x.textAlign="center";x.fillText(R.n,288,420);x.fillStyle="#667389";x.font="30px sans-serif";x.fillText("baholangan",288,466);
+ v.forEach((n,i)=>{const y=186+i*84;x.fillStyle=col[i];x.beginPath();x.arc(594,y,15,0,7);x.fill();x.textAlign="left";x.fillStyle="#1b2433";x.font=(i<4?"bold ":"")+"32px sans-serif";x.fillText(lab[i],632,y+11);
+  x.textAlign="right";x.font="bold 32px sans-serif";x.fillText(n+" ta",935,y+11);x.fillStyle="#667389";x.font="32px sans-serif";x.fillText("· "+Math.round(n/tot*100)+"%",1062,y+11);
+  x.fillStyle="#eef0f8";x.beginPath();x.roundRect(630,y+30,432,14,7);x.fill();if(n){x.fillStyle=col[i];x.beginPath();x.roundRect(630,y+30,Math.max(14,432*n/tot),14,7);x.fill()}});
+ return c.toDataURL("image/png");
+}
+function chRange(R){
+ const [c,x]=cardC(1116,648,"Ball oralig‘i bo‘yicha taqsimot","Har bir foiz oralig‘ida nechta o‘quvchi bor");
+ const b=[0,0,0,0,0];R.att.forEach(r=>b[Math.min(4,Math.floor(r.p/20))]++);
+ const mx=Math.max(5,Math.ceil(Math.max(...b)/5)*5),col=["#d64545","#ed7d31","#e09800","#2f6fe4","#1b9060"],lb=["0–19%","20–39%","40–59%","60–79%","80–100%"],X0=120,X1=1062,Y0=504,Y1=210;
+ x.font="26px sans-serif";x.lineWidth=2;
+ for(let v=0;v<=mx;v+=5){const y=Y0-(Y0-Y1)*v/mx;x.strokeStyle=v?"#e8ebf4":"#c9d0e0";x.beginPath();x.moveTo(X0,y);x.lineTo(X1,y);x.stroke();x.fillStyle="#667389";x.textAlign="right";x.fillText(v,X0-18,y+9)}
+ const sl=(X1-X0)/5;
+ b.forEach((n,i)=>{const cx=X0+sl*(i+.5),h=(Y0-Y1)*n/mx;x.textAlign="center";x.fillStyle="#667389";x.font="26px sans-serif";x.fillText(lb[i],cx,Y0+46);if(n){x.fillStyle=col[i];x.beginPath();x.roundRect(cx-62,Y0-h,125,h,12);x.fill();x.fillStyle="#1b2433";x.font="bold 34px sans-serif";x.fillText(n,cx,Y0-h-14)}});
+ return c.toDataURL("image/png");
+}
+function chCrit(R){
+ const t=R.ts,[c,x]=cardC(1568,440,"Savollar bo‘yicha o‘zlashtirish","Har bir mezon bo‘yicha sinfning o‘rtacha ball foizi");
+ const X0=115,X1=1530,Y0=340,Y1=150,sl=(X1-X0)/t.length,bw=Math.min(110,sl*.6),Y=p=>Y0-(Y0-Y1)*p/100,cl=p=>p>=80?"#1b9060":p>=60?"#2f6fe4":p>=40?"#e09800":"#d64545";
+ x.lineWidth=2;x.font="22px sans-serif";
+ [0,25,50,75,100].forEach(v=>{x.strokeStyle=v?"#e8ebf4":"#c9d0e0";x.beginPath();x.moveTo(X0,Y(v));x.lineTo(X1,Y(v));x.stroke();x.fillStyle="#667389";x.textAlign="right";x.fillText(v+"%",X0-14,Y(v)+8)});
+ t.forEach((k,i)=>{const cx=X0+sl*(i+.5),p=Math.min(100,k.pct);x.fillStyle=cl(p);x.beginPath();x.roundRect(cx-bw/2,Y(p),bw,Y0-Y(p),8);x.fill();x.textAlign="center";x.fillStyle="#1b2433";x.font="bold 24px sans-serif";x.fillText(Math.round(k.pct)+"%",cx,Y(p)-10);x.fillStyle="#667389";x.font="24px sans-serif";x.fillText(k.name.split(" ")[0],cx,Y0+34)});
+ const ap=R.avg/(R.c.max||1)*100;x.setLineDash([10,7]);x.strokeStyle="#1b2433";x.beginPath();x.moveTo(X0,Y(ap));x.lineTo(X1,Y(ap));x.stroke();x.setLineDash([]);x.textAlign="left";x.fillStyle="#1b2433";x.font="22px sans-serif";x.fillText("Sinf o‘rtachasi "+Math.round(ap)+"%",X0+8,Y(ap)-8);
+ const s=[...t].sort((a,b)=>a.pct-b.pct);x.textAlign="right";x.font="bold 26px sans-serif";x.fillStyle="#d64545";x.fillText(`Eng qiyin: ${s[0].name.split(" ")[0]} · ${Math.round(s[0].pct)}%`,1530,64);x.fillStyle="#1b9060";x.fillText(`Eng oson: ${s.at(-1).name.split(" ")[0]} · ${Math.round(s.at(-1).pct)}%`,1530,102);
+ return c.toDataURL("image/png");
+}
+async function xlsxExport(){
+ if(!window.ExcelJS){toast("Excel kutubxonasi yuklanmadi");return}
+ const R=calc(),m=readMeta(),c=R.c,T=S.tasks,M=c.max,wb=new ExcelJS.Workbook(),tot=R.all||1,bsb=m.bsb||"BSB",title=`${m.sinf} · ${m.fan} · ${bsb}`;
+ const hd=cl=>{cl.font={bold:true,color:{argb:"FFFFFFFF"}};cl.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF1F4E8C"}};cl.alignment={horizontal:"center",vertical:"middle",wrapText:true}};
+ const ws=wb.addWorksheet("Hisobot",{views:[{state:"frozen",xSplit:2,ySplit:1}]});
+ ws.addRow(["№","F.I.Sh.",...T.map(t=>`${t.name} (maks. ${t.max})`),"Jami ball","Maksimal ball","Foiz (%)","Baho","Izoh"]).eachCell(hd);ws.getRow(1).height=36;
+ ws.getColumn(1).width=6;ws.getColumn(2).width=34;for(let i=0;i<T.length;i++)ws.getColumn(3+i).width=16;for(let i=0;i<5;i++)ws.getColumn(3+T.length+i).width=i==4?18:14;
+ R.rows.forEach((r,i)=>{const s=S.students[i],ab=r.sc==null;
+  const row=ws.addRow([i+1,r.name,...T.map((t,j)=>ab?null:(s.t[j]??0)),ab?null:r.sc,M,ab?null:Math.round(r.p*10)/10,ab?null:r.g,ab?"Boshqa sabab":""]);
+  row.eachCell((cl,k)=>{cl.alignment={horizontal:k==2?"left":"center",vertical:"middle"};if(i%2==0)cl.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F9FD"}}})});
+ const g=wb.addWorksheet("Grafiklar",{views:[{showGridLines:false}]});
+ [2,26,14,5,26,26].forEach((w,i)=>g.getColumn(i+1).width=w);
+ g.mergeCells("B1:F1");g.mergeCells("B2:F2");g.getCell("B1").value=title;g.getCell("B1").font={bold:true,size:16,color:{argb:"FF1B2433"}};
+ g.getCell("B2").value=`${bsb}   ·   Sinf: ${m.sinf}   ·   Fan: ${m.fan}   ·   ${m.sana||new Date().toISOString().slice(0,10)}`;g.getCell("B2").font={color:{argb:"FF667389"}};
+ [["B4","Baholangan",`${R.n} / ${R.all}`],["C4","O‘rtacha foiz",Math.round(R.avg/(M||1)*100)+"%"],["E4","O‘zlashtirish",Math.round(R.oz)+"%"],["F4","Sifat ko‘rsatkichi",Math.round(R.sf)+"%"]].forEach(([a,l,v])=>{const b=a.replace("4","5");g.getCell(a).value=l;g.getCell(a).font={color:{argb:"FF667389"},size:10};const cl=g.getCell(b);cl.value=v;cl.font={bold:true,size:16,color:{argb:"FF2F6FE4"}};cl.alignment={horizontal:"left",vertical:"middle"};cl.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F9FD"}}});
+ g.getRow(5).height=32;
+ const img=(u,row,w,h)=>g.addImage(wb.addImage({base64:u,extension:"png"}),{tl:{col:1,row},ext:{width:w,height:h}});
+ img(chDonut(R,tot),6,560,351);img(chRange(R),25,560,325);
+ if(T.length)img(chCrit(R),43,900,253);
+ const u=wb.addWorksheet("Baholanmagan");u.addRow(["№","F.I.Sh.","Kiritilgan ballar","Sabab"]).eachCell(hd);[6,34,18,34].forEach((w,i)=>u.getColumn(i+1).width=w);
+ R.rows.filter(r=>r.sc==null).forEach((r,i)=>u.addRow([i+1,r.name,`0 / ${T.length||1}`,"Boshqa sabab"]));
+ const d=new Date(),y=d.getFullYear(),info=wb.addWorksheet("Ma’lumot");info.getColumn(1).width=28;info.getColumn(2).width=70;
+ const sum=R.att.reduce((a,r)=>a+r.sc,0);
+ [["Hisobot",title],["Turi",bsb],["Sinf",m.sinf],["Fan",m.fan],["O‘qituvchi",m.oq],["O‘quv yili",d.getMonth()>=7?`${y}-${y+1}`:`${y-1}-${y}`],["Saqlangan sana",d.toISOString().slice(0,10)],["O‘quvchilar soni",R.all],["Baholangan",R.n],["Baholanmagan",R.abs],["To‘plangan ball",sum],["Maksimal ball",M*R.n],["O‘rtacha foiz (%)",R.n?Math.round(sum/(M*R.n)*10000)/100:0],["“5” baho soni",R.cnt[5]],["“4” baho soni",R.cnt[4]],["“3” baho soni",R.cnt[3]],["“2” baho soni",R.cnt[2]],["Baho chegaralari",`5: ≥ ${c.t5}%; 4: ≥ ${c.t4}%; 3: ≥ ${c.t3}%; 2: ≥ 0%`],["Izoh","Baho chegaralari o‘qituvchi tomonidan kiritilgan; rasmiy mezonlarga muvofiqligini maktab tasdiqlashi kerak."]].forEach(r=>info.addRow(r));
+ info.getColumn(1).font={bold:true};
+ await save(fname("xlsx"),new Blob([await wb.xlsx.writeBuffer()]));
+}
+$("xx").onclick=xlsxExport;
+$("px").onclick=pdfExport;
+async function handle(f){
+ $("msg").textContent="O‘qilmoqda…";
+ try{const buf=await f.arrayBuffer();if(/\.pdf$/i.test(f.name)){const t=await pdfText(buf.slice(0));if(/Baholash mezonlari|Deskriptor/i.test(t)){loadRub(parseRubric(t));return}}const o=/\.pdf$/i.test(f.name)?await parsePdf(buf):await parseSheet(buf);
+  load(o);status()}
+ catch(e){$("msg").textContent="Xatolik: "+e.message}
+}
+$("pick").onclick=()=>$("file").click();$("file").onchange=async e=>{for(const f of e.target.files)await handle(f);e.target.value=""};
+const dr=$("drop");dr.ondragover=e=>{e.preventDefault();dr.classList.add("on")};dr.ondragleave=()=>dr.classList.remove("on");
+dr.ondrop=async e=>{e.preventDefault();dr.classList.remove("on");for(const f of e.dataTransfer.files)await handle(f)};
+$("demo").onclick=demo;$("help").onclick=()=>$("dlg").showModal();
+$("manual").onclick=()=>load({students:Array.from({length:5},(_,i)=>({name:"O‘quvchi "+(i+1),score:null})),max:50});
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("concl").textContent);toast("Nusxalandi")}catch{const r=document.createRange();r.selectNodeContents($("concl"));getSelection().removeAllRanges();getSelection().addRange(r);toast("Matn belgilandi: Ctrl+C bosing")}};
+
+async function save(name,blob){
+ try{const d=window.claude&&await claude.use("downloads");if(!d){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Fayl yuklab olindi");return}
+  await d.save({filename:name,data:new Uint8Array(await blob.arrayBuffer())});toast("Fayl tayyor")}
+ catch(e){toast(e&&e.code==="declined"?"Bekor qilindi":"Saqlashda xatolik")}
+}
+const fname=ext=>"BSB-tahlil-"+(readMeta().sinf||"sinf").replace(/[^\w\-]+/g,"_")+"."+ext;
+$("xx").onclick=()=>{
+ const R=calc(),m=readMeta(),c=R.c,n=R.rows.length,e=n+5;
+ const A=[["Fan",m.fan,"","BSB",m.bsb],["Maksimal ball",c.max,"5 uchun %",c.t5,"4 uchun %",c.t4,"3 uchun %",c.t3],[],["№","O‘quvchi","Ball","Foiz","Baho"]];
+ R.rows.forEach((r,i)=>{const k=i+5;A.push([i+1,r.name,r.sc,{f:`IF(C${k}="","",C${k}/$B$2*100)`},{f:`IF(C${k}="","q/m",IF(D${k}>=$D$2,5,IF(D${k}>=$F$2,4,IF(D${k}>=$H$2,3,2))))`}])});
+ const ws=XLSX.utils.aoa_to_sheet(A.map(r=>r.map(v=>v&&v.f?{t:"n",f:v.f}:v)));
+ const rg=`E5:E${e}`,S2=[["Ko‘rsatkich","Qiymat"],["Jami o‘quvchilar",{f:`COUNTA(B5:B${e})`}],["Qatnashganlar",{f:`COUNT(C5:C${e})`}],["“5” soni",{f:`COUNTIF(${rg},5)`}],["“4” soni",{f:`COUNTIF(${rg},4)`}],["“3” soni",{f:`COUNTIF(${rg},3)`}],["“2” soni",{f:`COUNTIF(${rg},2)`}],["O‘rtacha ball",{f:`IFERROR(AVERAGE(C5:C${e}),0)`}],["Eng yuqori",{f:`MAX(C5:C${e})`}],["Eng past",{f:`MIN(C5:C${e})`}],["O‘zlashtirish %",{f:`IFERROR((B5+B6+B7)/B3*100,0)`}],["Sifat %",{f:`IFERROR((B5+B6)/B3*100,0)`}]];
+ const ws2=XLSX.utils.aoa_to_sheet(S2.map(r=>r.map(v=>v&&v.f?{t:"n",f:v.f}:v)));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Natijalar");XLSX.utils.book_append_sheet(wb,ws2,"Xulosa");
+ if(S.tasks.length){const X=[["O‘quvchi",...S.tasks.map(t=>t.name)],["Maks.",...S.tasks.map(t=>t.max)],...S.students.map(s=>[s.name,...S.tasks.map((t,j)=>s.t[j]??"")])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(X),"Mezonlar")}
+ save(fname("xlsx"),new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})]));
+};
+$("dx").onclick=async()=>{
+ const D=docx,R=calc(),m=readMeta(),P=(t,o={})=>new D.Paragraph({alignment:o.al,spacing:{after:o.sp??100},children:[new D.TextRun({text:t,bold:o.b,size:o.s||24,font:"Times New Roman"})]});
+ const cell=(t,b)=>new D.TableCell({children:[P(String(t),{b,s:22,sp:0})],margins:{top:50,bottom:50,left:80,right:80}});
+ const tb=new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[new D.TableRow({children:["№","O‘quvchi","Ball","Foiz","Baho"].map(x=>cell(x,true))}),...R.rows.map((r,i)=>new D.TableRow({children:[i+1,r.name,r.sc??"–",r.p==null?"–":f1(r.p)+"%",r.g??"q/m"].map(x=>cell(x))}))]});
+ const sm=new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[["5","4","3","2","O‘zlashtirish","Sifat"].map(x=>cell(x,true)),[R.cnt[5],R.cnt[4],R.cnt[3],R.cnt[2],f1(R.oz)+"%",f1(R.sf)+"%"]].map((r,i)=>i?new D.TableRow({children:r.map(x=>cell(x))}):new D.TableRow({children:r}))});
+ const doc=new D.Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1701,right:850}}},children:[
+  P("BSB NATIJALARI TAHLILI",{b:true,al:D.AlignmentType.CENTER,s:28}),
+  P(`Sinf: ${m.sinf}    Fan: ${m.fan}    BSB №${m.bsb}    Sana: ${m.sana}`,{al:D.AlignmentType.CENTER}),
+  P(`O‘qituvchi: ${m.oq}`,{al:D.AlignmentType.CENTER,sp:200}),sm,P("",{}),tb,P("",{}),...(R.ts.length?[P("Mezonlar bo‘yicha o‘zlashtirish",{b:true}),new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[["Mezon","Maks.","O‘zlashtirish"].map(x=>cell(x,true)),...groupRows(R).concat(R.ts).map(t=>[t.name,t.max,f1(t.pct)+"%"])].map(r=>new D.TableRow({children:r.map(x=>x instanceof D.TableCell?x:cell(x,false))}))}),P("")]:[]),
+  ...conclusion(R).split("\n").map(l=>P(l)),P(""),
+  P("O‘qituvchi: ______________ "+m.oq),P("Imzo: ______________                 M.O‘."),P("Maktab direktori o‘rinbosari: ______________")]}]});
+ save(fname("docx"),await D.Packer.toBlob(doc));
+};
+</script>
+</body>
+</html>
